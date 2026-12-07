@@ -19,17 +19,23 @@
 
   <!-- EN-TÊTE FIXE -->
   <header class="sticky top-0 z-30 bg-teal-700 text-white shadow-md px-4 pt-3 pb-2.5">
-    <div class="max-w-2xl mx-auto flex items-center justify-between">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
       <div>
         <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
           🇵🇹 Portugal 2027
           <span id="sync-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-800 text-teal-100">Hors ligne prêt</span>
         </h1>
-        <p class="text-xs text-teal-100">20 mai au 3 juin • 14 nuits</p>
+        <div class="flex items-center gap-2 mt-0.5">
+          <p class="text-xs text-teal-100">20 mai au 3 juin • 14 nuits</p>
+          <button id="btn-rate" class="text-[10px] bg-teal-800/90 hover:bg-teal-900 text-teal-100 px-2 py-0.5 rounded border border-teal-600">
+            1 € = <span id="rate-display">1.50</span> $
+          </button>
+        </div>
       </div>
       <div class="text-right">
-        <div class="text-[11px] uppercase tracking-wider text-teal-200">Budget retenu</div>
-        <div id="budget-total" class="text-base font-bold">0 €</div>
+        <div class="text-[10px] uppercase tracking-wider text-teal-200">Budget retenu</div>
+        <div id="budget-total-cad" class="text-base font-bold leading-tight">0 $ CA</div>
+        <div id="budget-total-eur" class="text-[11px] text-teal-200 leading-tight">≈ 0 €</div>
       </div>
     </div>
   </header>
@@ -73,7 +79,7 @@
     <!-- ==================== VUE 2 : CALENDRIER (20 MAI - 3 JUIN) ==================== -->
     <section id="view-calendar" class="hidden">
       <!-- Ruban de navigation rapide par date -->
-      <div id="date-ribbon" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-3 sticky top-[62px] bg-slate-50 z-20 pt-1"></div>
+      <div id="date-ribbon" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-3 sticky top-[66px] bg-slate-50 z-20 pt-1"></div>
 
       <!-- Liste des 15 journées -->
       <div id="calendar-days" class="space-y-4"></div>
@@ -146,8 +152,14 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Coût estimé / payé (€)</label>
-            <input type="number" step="0.01" id="item-cost" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Coût estimé / payé</label>
+            <div class="flex gap-1">
+              <input type="number" step="0.01" id="item-cost" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2 min-w-0" />
+              <select id="item-currency" class="border border-slate-300 rounded-lg px-2 py-2 bg-slate-50 font-semibold text-xs">
+                <option value="CAD" selected>$ CA</option>
+                <option value="EUR">€ EUR</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -202,18 +214,16 @@
       enableIndexedDbPersistence
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 🔧 COLLEZ VOTRE CONFIGURATION FIREBASE ICI :
     const firebaseConfig = {
-  apiKey: "AIzaSyCPi_aYcQ9-41YRqkIYR_uOtTKAvOr1itA",
-  authDomain: "portugal-2027.firebaseapp.com",
-  projectId: "portugal-2027",
-  storageBucket: "portugal-2027.firebasestorage.app",
-  messagingSenderId: "443428856745",
-  appId: "1:443428856745:web:0694606b73c5575eb61ab8",
-  measurementId: "G-6Q531W5VD7"
-};
+      apiKey: "AIzaSyCPi_aYcQ9-41YRqkIYR_uOtTKAvOr1itA",
+      authDomain: "portugal-2027.firebaseapp.com",
+      projectId: "portugal-2027",
+      storageBucket: "portugal-2027.firebasestorage.app",
+      messagingSenderId: "443428856745",
+      appId: "1:443428856745:web:0694606b73c5575eb61ab8",
+      measurementId: "G-6Q531W5VD7"
+    };
 
-    // Dates du voyage : 20 mai au 3 juin 2027 (15 jours / 14 nuits)
     const TRIP_DAYS = [
       { date: "2027-05-20", label: "Jeu 20 mai", short: "20 mai", night: "Nuit 1" },
       { date: "2027-05-21", label: "Ven 21 mai", short: "21 mai", night: "Nuit 2" },
@@ -233,65 +243,52 @@
     ];
 
     let items = [];
-    let dayNotes = {}; // Notes libres par journée { "2027-05-20": "Texte..." }
+    let dayNotes = {};
     let currentCat = "all";
-    let useFirebase = firebaseConfig.apiKey !== "VOTRE_API_KEY";
-    let db = null;
+    let eurToCad = parseFloat(localStorage.getItem("pt2027_rate") || "1.50");
+    document.getElementById("rate-display").textContent = eurToCad.toFixed(2);
 
-    // Initialisation Firebase ou repli LocalStorage
-    if (useFirebase) {
-      const app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-      enableIndexedDbPersistence(db).catch(() => {});
-      document.getElementById("sync-badge").textContent = "☁️ Sync active";
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    enableIndexedDbPersistence(db).catch(() => {});
+    document.getElementById("sync-badge").textContent = "☁️ Sync active";
 
-      onSnapshot(collection(db, "trip_items"), (snap) => {
-        items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderAll();
-      });
+    onSnapshot(collection(db, "trip_items"), (snap) => {
+      items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAll();
+    });
 
-      onSnapshot(collection(db, "day_notes"), (snap) => {
-        dayNotes = {};
-        snap.docs.forEach(d => { dayNotes[d.id] = d.data().text || ""; });
-        renderCalendar();
-      });
-    } else {
-      document.getElementById("sync-badge").textContent = "💾 Mode local (test)";
-      items = JSON.parse(localStorage.getItem("pt2027_items") || "[]");
-      dayNotes = JSON.parse(localStorage.getItem("pt2027_notes") || "{}");
-    }
+    onSnapshot(collection(db, "day_notes"), (snap) => {
+      dayNotes = {};
+      snap.docs.forEach(d => { dayNotes[d.id] = d.data().text || ""; });
+      renderCalendar();
+    });
 
     async function saveItem(item) {
-      if (useFirebase) {
-        await setDoc(doc(db, "trip_items", item.id), item);
-      } else {
-        const idx = items.findIndex(x => x.id === item.id);
-        if (idx >= 0) items[idx] = item; else items.push(item);
-        localStorage.setItem("pt2027_items", JSON.stringify(items));
-        renderAll();
-      }
+      await setDoc(doc(db, "trip_items", item.id), item);
     }
 
     async function removeItem(id) {
-      if (useFirebase) {
-        await deleteDoc(doc(db, "trip_items", id));
-      } else {
-        items = items.filter(x => x.id !== id);
-        localStorage.setItem("pt2027_items", JSON.stringify(items));
-        renderAll();
-      }
+      await deleteDoc(doc(db, "trip_items", id));
     }
 
     async function saveDayNote(date, text) {
       dayNotes[date] = text;
-      if (useFirebase) {
-        await setDoc(doc(db, "day_notes", date), { text });
-      } else {
-        localStorage.setItem("pt2027_notes", JSON.stringify(dayNotes));
-      }
+      await setDoc(doc(db, "day_notes", date), { text });
     }
 
-    // Remplir les sélecteurs de dates dans la modale
+    // Réglage du taux de change EUR -> CAD
+    document.getElementById("btn-rate").onclick = () => {
+      const val = prompt("Taux de change actuel (combien de $ CA pour 1 €) :", eurToCad.toFixed(2));
+      const parsed = parseFloat(String(val || "").replace(",", "."));
+      if (parsed && parsed > 0) {
+        eurToCad = parsed;
+        localStorage.setItem("pt2027_rate", String(eurToCad));
+        document.getElementById("rate-display").textContent = eurToCad.toFixed(2);
+        renderAll();
+      }
+    };
+
     function populateDateSelects() {
       const startSel = document.getElementById("item-start-date");
       const endSel = document.getElementById("item-end-date");
@@ -309,6 +306,25 @@
     };
 
     const CAT_ICONS = { hebergement: "🏨", transport: "🚆", activite: "📍" };
+
+    function formatItemPrice(item) {
+      const val = parseFloat(item.cost);
+      if (!val) return "";
+      const cur = item.currency || "EUR"; // Anciens éléments sans devise = EUR
+      if (cur === "CAD") {
+        const eurEq = (val / eurToCad).toFixed(0);
+        return `<div class="text-right whitespace-nowrap">
+          <div class="font-bold text-sm text-slate-800">${val.toFixed(0)} $ CA</div>
+          <div class="text-[10px] text-slate-400">≈ ${eurEq} €</div>
+        </div>`;
+      } else {
+        const cadEq = (val * eurToCad).toFixed(0);
+        return `<div class="text-right whitespace-nowrap">
+          <div class="font-bold text-sm text-slate-800">${val.toFixed(0)} €</div>
+          <div class="text-[10px] text-slate-400">≈ ${cadEq} $ CA</div>
+        </div>`;
+      }
+    }
 
     // ==================== RENDU BANQUE D'IDÉES ====================
     function renderIdeas() {
@@ -347,7 +363,7 @@
                 </div>
                 <h3 class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(item.title)}</h3>
               </div>
-              ${item.cost ? `<span class="font-bold text-sm text-slate-700 whitespace-nowrap">${Number(item.cost).toFixed(0)} €</span>` : ""}
+              ${formatItemPrice(item)}
             </div>
 
             ${item.ref ? `<div class="text-xs text-slate-500 mt-1">🔖 ${escapeHtml(item.ref)}</div>` : ""}
@@ -375,14 +391,12 @@
       ).join("");
 
       container.innerHTML = TRIP_DAYS.map((day, idx) => {
-        // Hébergement actif cette nuit-là (startDate <= day.date < endDate, ou startDate === day.date si endDate vide)
         const stays = items.filter(i => {
           if (i.category !== "hebergement" || !i.startDate || i.booking === "rejected") return false;
           if (!i.endDate || i.endDate <= i.startDate) return i.startDate === day.date;
           return day.date >= i.startDate && day.date < i.endDate;
         });
 
-        // Transports et activités du jour
         const dayEvents = items.filter(i =>
           i.category !== "hebergement" && i.startDate === day.date && i.booking !== "rejected"
         );
@@ -436,10 +450,17 @@
     }
 
     function updateBudget() {
-      const total = items
+      let totalCad = 0;
+      items
         .filter(i => i.booking === "to_book" || i.booking === "confirmed")
-        .reduce((sum, i) => sum + (parseFloat(i.cost) || 0), 0);
-      document.getElementById("budget-total").textContent = `${total.toFixed(0)} €`;
+        .forEach(i => {
+          const val = parseFloat(i.cost) || 0;
+          const cur = i.currency || "EUR";
+          totalCad += (cur === "CAD") ? val : (val * eurToCad);
+        });
+      const totalEur = totalCad / eurToCad;
+      document.getElementById("budget-total-cad").textContent = `${totalCad.toFixed(0)} $ CA`;
+      document.getElementById("budget-total-eur").textContent = `≈ ${totalEur.toFixed(0)} €`;
     }
 
     function renderAll() {
@@ -466,6 +487,7 @@
     document.getElementById("btn-add").onclick = () => {
       form.reset();
       document.getElementById("item-id").value = "";
+      document.getElementById("item-currency").value = "CAD";
       document.getElementById("modal-title").textContent = "Nouvelle idée";
       document.getElementById("btn-delete").classList.add("hidden");
       modal.classList.remove("hidden");
@@ -486,6 +508,7 @@
       document.getElementById("item-title").value = item.title;
       document.getElementById("item-booking").value = item.booking || "idea";
       document.getElementById("item-cost").value = item.cost || "";
+      document.getElementById("item-currency").value = item.currency || "EUR";
       document.getElementById("item-start-date").value = item.startDate || "";
       document.getElementById("item-end-date").value = item.endDate || "";
       document.getElementById("item-time").value = item.time || "";
@@ -517,6 +540,7 @@
         title: document.getElementById("item-title").value.trim(),
         booking: document.getElementById("item-booking").value,
         cost: document.getElementById("item-cost").value,
+        currency: document.getElementById("item-currency").value,
         startDate: document.getElementById("item-start-date").value,
         endDate: document.getElementById("item-end-date").value,
         time: document.getElementById("item-time").value.trim(),
@@ -532,7 +556,6 @@
 
     window.updateNote = (date, text) => saveDayNote(date, text);
 
-    // Filtres
     document.querySelectorAll(".cat-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".cat-btn").forEach(b => {
@@ -546,7 +569,6 @@
     document.getElementById("filter-city").onchange = renderIdeas;
     document.getElementById("filter-booking").onchange = renderIdeas;
 
-    // Navigation onglets
     const navIdeas = document.getElementById("nav-ideas");
     const navCal = document.getElementById("nav-calendar");
     navIdeas.onclick = () => {
@@ -562,11 +584,9 @@
       navIdeas.className = "flex-1 flex flex-col items-center text-slate-400 font-medium text-xs";
     };
 
-    // Initialisation
     populateDateSelects();
     renderAll();
 
-    // Enregistrement du Service Worker hors ligne
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
