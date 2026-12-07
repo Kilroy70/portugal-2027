@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Portugal 2027</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; padding-bottom: 5.5rem; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- EN-TÊTE FIXE -->
+  <header class="sticky top-0 z-30 bg-teal-700 text-white shadow-md px-4 pt-3 pb-2.5">
+    <div class="max-w-2xl mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+          🇵🇹 Portugal 2027
+          <span id="sync-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-800 text-teal-100">Hors ligne prêt</span>
+        </h1>
+        <p class="text-xs text-teal-100">20 mai au 3 juin • 14 nuits</p>
+      </div>
+      <div class="text-right">
+        <div class="text-[11px] uppercase tracking-wider text-teal-200">Budget retenu</div>
+        <div id="budget-total" class="text-base font-bold">0 €</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main class="max-w-2xl mx-auto px-3 pt-3">
+
+    <!-- ==================== VUE 1 : BANQUE D'IDÉES ==================== -->
+    <section id="view-ideas">
+      <!-- Filtres Catégories -->
+      <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2">
+        <button data-cat="all" class="cat-btn active bg-teal-700 text-white px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">Tout</button>
+        <button data-cat="hebergement" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">🏨 Hébergements</button>
+        <button data-cat="transport" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">🚆 Transports</button>
+        <button data-cat="activite" class="cat-btn bg-white text-slate-700 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap">📍 Activités</button>
+      </div>
+
+      <!-- Filtres Villes & Statut réservation -->
+      <div class="flex gap-2 mb-3">
+        <select id="filter-city" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700">
+          <option value="all">Toutes les villes</option>
+          <option value="Lisbonne">Lisbonne</option>
+          <option value="Sintra">Sintra</option>
+          <option value="Porto">Porto</option>
+          <option value="Algarve">Algarve</option>
+          <option value="Autre">Autre / Inter-villes</option>
+        </select>
+        <select id="filter-booking" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700">
+          <option value="all">Tous les statuts</option>
+          <option value="idea">💡 Idée / À évaluer</option>
+          <option value="to_book">⏳ À réserver</option>
+          <option value="confirmed">✅ Réservation confirmée</option>
+          <option value="rejected">❌ Écarté</option>
+        </select>
+      </div>
+
+      <!-- Liste des cartes d'idées -->
+      <div id="ideas-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== VUE 2 : CALENDRIER (20 MAI - 3 JUIN) ==================== -->
+    <section id="view-calendar" class="hidden">
+      <!-- Ruban de navigation rapide par date -->
+      <div id="date-ribbon" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-3 sticky top-[62px] bg-slate-50 z-20 pt-1"></div>
+
+      <!-- Liste des 15 journées -->
+      <div id="calendar-days" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- BOUTON FLOTTANT AJOUTER -->
+  <button id="btn-add" class="fixed bottom-20 right-4 z-30 bg-teal-700 hover:bg-teal-800 active:scale-95 text-white rounded-full shadow-lg px-4 py-3 flex items-center gap-2 font-semibold text-sm transition">
+    <span class="text-lg leading-none">+</span> Ajouter une idée
+  </button>
+
+  <!-- BARRE DE NAVIGATION INFÉRIEURE -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex justify-around py-2 shadow-inner">
+    <button id="nav-ideas" class="flex-1 flex flex-col items-center text-teal-700 font-bold text-xs">
+      <span class="text-xl mb-0.5">💡</span>
+      Banque d'idées
+    </button>
+    <button id="nav-calendar" class="flex-1 flex flex-col items-center text-slate-400 font-medium text-xs">
+      <span class="text-xl mb-0.5">📅</span>
+      Calendrier (20 mai - 3 juin)
+    </button>
+  </nav>
+
+  <!-- MODALE AJOUT / ÉDITION D'IDÉE -->
+  <div id="modal-item" class="fixed inset-0 z-50 bg-black/50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto p-4 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-2.5 mb-3">
+        <h2 id="modal-title" class="font-bold text-base text-slate-800">Nouvelle idée</h2>
+        <button id="close-modal" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+      </div>
+
+      <form id="item-form" class="space-y-3 text-sm">
+        <input type="hidden" id="item-id" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Catégorie</label>
+            <select id="item-category" required class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+              <option value="hebergement">🏨 Hébergement</option>
+              <option value="transport">🚆 Transport</option>
+              <option value="activite">📍 Activité / Resto</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ville / Région</label>
+            <select id="item-city" class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+              <option value="Lisbonne">Lisbonne</option>
+              <option value="Sintra">Sintra</option>
+              <option value="Porto">Porto</option>
+              <option value="Algarve">Algarve</option>
+              <option value="Autre">Autre / Inter-villes</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Titre / Nom *</label>
+          <input type="text" id="item-title" required placeholder="Ex. Hôtel Baixa, Train CP Lisbonne-Porto, Tour de Belém..." class="w-full border border-slate-300 rounded-lg p-2" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Statut réservation</label>
+            <select id="item-booking" class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+              <option value="idea">💡 Idée en réflexion</option>
+              <option value="to_book">⏳ Retenu — À réserver</option>
+              <option value="confirmed">✅ Réservation confirmée</option>
+              <option value="rejected">❌ Écarté</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Coût estimé / payé (€)</label>
+            <input type="number" step="0.01" id="item-cost" placeholder="0" class="w-full border border-slate-300 rounded-lg p-2" />
+          </div>
+        </div>
+
+        <!-- Planification au calendrier -->
+        <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-2.5 space-y-2">
+          <div class="text-xs font-bold text-teal-800">📅 Placement au calendrier (optionnel)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Date de début (ou nuit 1)</label>
+              <select id="item-start-date" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Date de fin (départ hôtel)</label>
+              <select id="item-end-date" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white"></select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-0.5">Heure ou moment (ex. 09h30, Matin, Soir)</label>
+            <input type="text" id="item-time" placeholder="Ex. 10h00 ou Après-midi" class="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Lien web / Google Maps</label>
+            <input type="url" id="item-link" placeholder="https://..." class="w-full border border-slate-300 rounded-lg p-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Annulation gratuite / Réf.</label>
+            <input type="text" id="item-ref" placeholder="Ex. Annul. 15 mai / #XYZ123" class="w-full border border-slate-300 rounded-lg p-2 text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Notes libres</label>
+          <textarea id="item-notes" rows="2" placeholder="Quartier, détails transport, avis, rappels..." class="w-full border border-slate-300 rounded-lg p-2 text-xs"></textarea>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-delete" class="hidden px-3 py-2.5 rounded-lg bg-red-50 text-red-600 font-semibold text-xs border border-red-200">Supprimer</button>
+          <button type="submit" class="flex-1 bg-teal-700 text-white font-bold py-2.5 rounded-lg shadow">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCRIPT PRINCIPAL + FIREBASE FIRESTORE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot,
+      enableIndexedDbPersistence
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // 🔧 COLLEZ VOTRE CONFIGURATION FIREBASE ICI :
+    const firebaseConfig = {
+  apiKey: "AIzaSyCPi_aYcQ9-41YRqkIYR_uOtTKAvOr1itA",
+  authDomain: "portugal-2027.firebaseapp.com",
+  projectId: "portugal-2027",
+  storageBucket: "portugal-2027.firebasestorage.app",
+  messagingSenderId: "443428856745",
+  appId: "1:443428856745:web:0694606b73c5575eb61ab8",
+  measurementId: "G-6Q531W5VD7"
+};
+
+    // Dates du voyage : 20 mai au 3 juin 2027 (15 jours / 14 nuits)
+    const TRIP_DAYS = [
+      { date: "2027-05-20", label: "Jeu 20 mai", short: "20 mai", night: "Nuit 1" },
+      { date: "2027-05-21", label: "Ven 21 mai", short: "21 mai", night: "Nuit 2" },
+      { date: "2027-05-22", label: "Sam 22 mai", short: "22 mai", night: "Nuit 3" },
+      { date: "2027-05-23", label: "Dim 23 mai", short: "23 mai", night: "Nuit 4" },
+      { date: "2027-05-24", label: "Lun 24 mai", short: "24 mai", night: "Nuit 5" },
+      { date: "2027-05-25", label: "Mar 25 mai", short: "25 mai", night: "Nuit 6" },
+      { date: "2027-05-26", label: "Mer 26 mai", short: "26 mai", night: "Nuit 7" },
+      { date: "2027-05-27", label: "Jeu 27 mai", short: "27 mai", night: "Nuit 8" },
+      { date: "2027-05-28", label: "Ven 28 mai", short: "28 mai", night: "Nuit 9" },
+      { date: "2027-05-29", label: "Sam 29 mai", short: "29 mai", night: "Nuit 10" },
+      { date: "2027-05-30", label: "Dim 30 mai", short: "30 mai", night: "Nuit 11" },
+      { date: "2027-05-31", label: "Lun 31 mai", short: "31 mai", night: "Nuit 12" },
+      { date: "2027-06-01", label: "Mar 1 juin", short: "1 juin", night: "Nuit 13" },
+      { date: "2027-06-02", label: "Mer 2 juin", short: "2 juin", night: "Nuit 14" },
+      { date: "2027-06-03", label: "Jeu 3 juin", short: "3 juin", night: "Retour ✈️" }
+    ];
+
+    let items = [];
+    let dayNotes = {}; // Notes libres par journée { "2027-05-20": "Texte..." }
+    let currentCat = "all";
+    let useFirebase = firebaseConfig.apiKey !== "VOTRE_API_KEY";
+    let db = null;
+
+    // Initialisation Firebase ou repli LocalStorage
+    if (useFirebase) {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      enableIndexedDbPersistence(db).catch(() => {});
+      document.getElementById("sync-badge").textContent = "☁️ Sync active";
+
+      onSnapshot(collection(db, "trip_items"), (snap) => {
+        items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAll();
+      });
+
+      onSnapshot(collection(db, "day_notes"), (snap) => {
+        dayNotes = {};
+        snap.docs.forEach(d => { dayNotes[d.id] = d.data().text || ""; });
+        renderCalendar();
+      });
+    } else {
+      document.getElementById("sync-badge").textContent = "💾 Mode local (test)";
+      items = JSON.parse(localStorage.getItem("pt2027_items") || "[]");
+      dayNotes = JSON.parse(localStorage.getItem("pt2027_notes") || "{}");
+    }
+
+    async function saveItem(item) {
+      if (useFirebase) {
+        await setDoc(doc(db, "trip_items", item.id), item);
+      } else {
+        const idx = items.findIndex(x => x.id === item.id);
+        if (idx >= 0) items[idx] = item; else items.push(item);
+        localStorage.setItem("pt2027_items", JSON.stringify(items));
+        renderAll();
+      }
+    }
+
+    async function removeItem(id) {
+      if (useFirebase) {
+        await deleteDoc(doc(db, "trip_items", id));
+      } else {
+        items = items.filter(x => x.id !== id);
+        localStorage.setItem("pt2027_items", JSON.stringify(items));
+        renderAll();
+      }
+    }
+
+    async function saveDayNote(date, text) {
+      dayNotes[date] = text;
+      if (useFirebase) {
+        await setDoc(doc(db, "day_notes", date), { text });
+      } else {
+        localStorage.setItem("pt2027_notes", JSON.stringify(dayNotes));
+      }
+    }
+
+    // Remplir les sélecteurs de dates dans la modale
+    function populateDateSelects() {
+      const startSel = document.getElementById("item-start-date");
+      const endSel = document.getElementById("item-end-date");
+      startSel.innerHTML = `<option value="">-- Non planifié --</option>` +
+        TRIP_DAYS.map(d => `<option value="${d.date}">${d.label}</option>`).join("");
+      endSel.innerHTML = `<option value="">-- Même jour (ou 1 nuit) --</option>` +
+        TRIP_DAYS.map(d => `<option value="${d.date}">${d.label}</option>`).join("");
+    }
+
+    const BOOKING_BADGES = {
+      idea: { label: "💡 Idée", cls: "bg-slate-100 text-slate-600" },
+      to_book: { label: "⏳ À réserver", cls: "bg-amber-100 text-amber-800 border border-amber-300" },
+      confirmed: { label: "✅ Confirmé", cls: "bg-emerald-100 text-emerald-800 border border-emerald-300" },
+      rejected: { label: "❌ Écarté", cls: "bg-rose-50 text-rose-500" }
+    };
+
+    const CAT_ICONS = { hebergement: "🏨", transport: "🚆", activite: "📍" };
+
+    // ==================== RENDU BANQUE D'IDÉES ====================
+    function renderIdeas() {
+      const cityFilter = document.getElementById("filter-city").value;
+      const bookingFilter = document.getElementById("filter-booking").value;
+      const container = document.getElementById("ideas-list");
+
+      const filtered = items.filter(item => {
+        if (currentCat !== "all" && item.category !== currentCat) return false;
+        if (cityFilter !== "all" && item.city !== cityFilter) return false;
+        if (bookingFilter !== "all" && item.booking !== bookingFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm bg-white rounded-xl border border-dashed border-slate-300">
+          Aucune idée dans cette vue.<br/>Appuyez sur <b>+ Ajouter une idée</b> pour commencer.
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const badge = BOOKING_BADGES[item.booking] || BOOKING_BADGES.idea;
+        const isRejected = item.booking === "rejected";
+        const dateTag = item.startDate
+          ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-50 text-teal-800 px-2 py-0.5 rounded border border-teal-200">📅 ${formatRange(item.startDate, item.endDate)}</span>`
+          : `<span class="text-[11px] text-slate-400 italic">Non placé au calendrier</span>`;
+
+        return `
+          <div class="bg-white rounded-xl p-3.5 shadow-sm border border-slate-200 ${isRejected ? 'opacity-55' : ''}">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span class="text-xs font-bold text-teal-700">${CAT_ICONS[item.category]} ${item.city}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+                </div>
+                <h3 class="font-bold text-slate-900 text-sm leading-snug">${escapeHtml(item.title)}</h3>
+              </div>
+              ${item.cost ? `<span class="font-bold text-sm text-slate-700 whitespace-nowrap">${Number(item.cost).toFixed(0)} €</span>` : ""}
+            </div>
+
+            ${item.ref ? `<div class="text-xs text-slate-500 mt-1">🔖 ${escapeHtml(item.ref)}</div>` : ""}
+            ${item.notes ? `<p class="text-xs text-slate-600 mt-1.5 bg-slate-50 p-2 rounded-lg whitespace-pre-line">${escapeHtml(item.notes)}</p>` : ""}
+
+            <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-100 gap-2">
+              <div>${dateTag}</div>
+              <div class="flex items-center gap-2">
+                ${item.link ? `<a href="${item.link}" target="_blank" rel="noopener" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">Lien ↗</a>` : ""}
+                <button onclick="window.editItem('${item.id}')" class="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg">Modifier / Planifier</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==================== RENDU CALENDRIER ====================
+    function renderCalendar() {
+      const ribbon = document.getElementById("date-ribbon");
+      const container = document.getElementById("calendar-days");
+
+      ribbon.innerHTML = TRIP_DAYS.map(d =>
+        `<a href="#day-${d.date}" class="bg-white border border-slate-200 hover:border-teal-600 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 whitespace-nowrap shadow-2xs">${d.short}</a>`
+      ).join("");
+
+      container.innerHTML = TRIP_DAYS.map((day, idx) => {
+        // Hébergement actif cette nuit-là (startDate <= day.date < endDate, ou startDate === day.date si endDate vide)
+        const stays = items.filter(i => {
+          if (i.category !== "hebergement" || !i.startDate || i.booking === "rejected") return false;
+          if (!i.endDate || i.endDate <= i.startDate) return i.startDate === day.date;
+          return day.date >= i.startDate && day.date < i.endDate;
+        });
+
+        // Transports et activités du jour
+        const dayEvents = items.filter(i =>
+          i.category !== "hebergement" && i.startDate === day.date && i.booking !== "rejected"
+        );
+
+        const stayHtml = stays.length > 0
+          ? stays.map(s => {
+              const b = BOOKING_BADGES[s.booking] || BOOKING_BADGES.idea;
+              return `<div onclick="window.editItem('${s.id}')" class="cursor-pointer bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5 flex justify-between items-center text-xs">
+                <div><span class="font-bold text-indigo-900">🏨 ${escapeHtml(s.title)}</span> <span class="text-indigo-600">(${s.city})</span></div>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${b.cls}">${b.label}</span>
+              </div>`;
+            }).join("")
+          : (idx < 14 ? `<div class="text-xs text-slate-400 italic px-1">🏨 Aucun hébergement planifié pour cette nuit</div>` : "");
+
+        const eventsHtml = dayEvents.map(ev => {
+          const b = BOOKING_BADGES[ev.booking] || BOOKING_BADGES.idea;
+          return `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex justify-between items-start gap-2">
+            <div onclick="window.editItem('${ev.id}')" class="cursor-pointer flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${ev.time ? `<span class="text-[11px] font-bold bg-teal-700 text-white px-1.5 py-0.5 rounded">${escapeHtml(ev.time)}</span>` : ""}
+                <span class="text-xs font-bold text-slate-800">${CAT_ICONS[ev.category]} ${escapeHtml(ev.title)}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${b.cls}">${b.label}</span>
+              </div>
+              ${ev.notes ? `<p class="text-[11px] text-slate-600 mt-1">${escapeHtml(ev.notes)}</p>` : ""}
+            </div>
+            ${ev.link ? `<a href="${ev.link}" target="_blank" rel="noopener" class="text-[11px] font-bold text-blue-600 bg-white border border-blue-200 px-2 py-1 rounded">Maps ↗</a>` : ""}
+          </div>`;
+        }).join("");
+
+        return `
+          <article id="day-${day.date}" class="scroll-mt-28 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-800 text-white px-3.5 py-2 flex justify-between items-center">
+              <span class="font-bold text-sm">${day.label}</span>
+              <span class="text-xs bg-slate-700 px-2 py-0.5 rounded-full text-teal-300 font-medium">${day.night}</span>
+            </div>
+            <div class="p-3 space-y-2.5">
+              ${stayHtml}
+              ${eventsHtml ? `<div class="space-y-2">${eventsHtml}</div>` : ""}
+              <div>
+                <textarea
+                  onchange="window.updateNote('${day.date}', this.value)"
+                  rows="2"
+                  placeholder="📝 Notes libres pour le ${day.short} (idées en vrac, restos, horaires...)"
+                  class="w-full text-xs bg-amber-50/50 border border-amber-200/80 rounded-lg p-2 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-teal-600"
+                >${escapeHtml(dayNotes[day.date] || "")}</textarea>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function updateBudget() {
+      const total = items
+        .filter(i => i.booking === "to_book" || i.booking === "confirmed")
+        .reduce((sum, i) => sum + (parseFloat(i.cost) || 0), 0);
+      document.getElementById("budget-total").textContent = `${total.toFixed(0)} €`;
+    }
+
+    function renderAll() {
+      renderIdeas();
+      renderCalendar();
+      updateBudget();
+    }
+
+    function formatRange(start, end) {
+      const s = TRIP_DAYS.find(d => d.date === start)?.short || start;
+      if (!end || end === start) return s;
+      const e = TRIP_DAYS.find(d => d.date === end)?.short || end;
+      return `${s} → ${e}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // ==================== GESTION MODALE & NAVIGATION ====================
+    const modal = document.getElementById("modal-item");
+    const form = document.getElementById("item-form");
+
+    document.getElementById("btn-add").onclick = () => {
+      form.reset();
+      document.getElementById("item-id").value = "";
+      document.getElementById("modal-title").textContent = "Nouvelle idée";
+      document.getElementById("btn-delete").classList.add("hidden");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    document.getElementById("close-modal").onclick = () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.editItem = (id) => {
+      const item = items.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById("item-id").value = item.id;
+      document.getElementById("item-category").value = item.category;
+      document.getElementById("item-city").value = item.city;
+      document.getElementById("item-title").value = item.title;
+      document.getElementById("item-booking").value = item.booking || "idea";
+      document.getElementById("item-cost").value = item.cost || "";
+      document.getElementById("item-start-date").value = item.startDate || "";
+      document.getElementById("item-end-date").value = item.endDate || "";
+      document.getElementById("item-time").value = item.time || "";
+      document.getElementById("item-link").value = item.link || "";
+      document.getElementById("item-ref").value = item.ref || "";
+      document.getElementById("item-notes").value = item.notes || "";
+      document.getElementById("modal-title").textContent = "Modifier / Planifier";
+      document.getElementById("btn-delete").classList.remove("hidden");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    };
+
+    document.getElementById("btn-delete").onclick = async () => {
+      const id = document.getElementById("item-id").value;
+      if (id && confirm("Supprimer cet élément ?")) {
+        await removeItem(id);
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    };
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("item-id").value || "id_" + Date.now();
+      const item = {
+        id,
+        category: document.getElementById("item-category").value,
+        city: document.getElementById("item-city").value,
+        title: document.getElementById("item-title").value.trim(),
+        booking: document.getElementById("item-booking").value,
+        cost: document.getElementById("item-cost").value,
+        startDate: document.getElementById("item-start-date").value,
+        endDate: document.getElementById("item-end-date").value,
+        time: document.getElementById("item-time").value.trim(),
+        link: document.getElementById("item-link").value.trim(),
+        ref: document.getElementById("item-ref").value.trim(),
+        notes: document.getElementById("item-notes").value.trim(),
+        updatedAt: Date.now()
+      };
+      await saveItem(item);
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+
+    window.updateNote = (date, text) => saveDayNote(date, text);
+
+    // Filtres
+    document.querySelectorAll(".cat-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".cat-btn").forEach(b => {
+          b.className = "cat-btn bg-white text-slate-700 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap";
+        });
+        btn.className = "cat-btn active bg-teal-700 text-white px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap";
+        currentCat = btn.dataset.cat;
+        renderIdeas();
+      };
+    });
+    document.getElementById("filter-city").onchange = renderIdeas;
+    document.getElementById("filter-booking").onchange = renderIdeas;
+
+    // Navigation onglets
+    const navIdeas = document.getElementById("nav-ideas");
+    const navCal = document.getElementById("nav-calendar");
+    navIdeas.onclick = () => {
+      document.getElementById("view-ideas").classList.remove("hidden");
+      document.getElementById("view-calendar").classList.add("hidden");
+      navIdeas.className = "flex-1 flex flex-col items-center text-teal-700 font-bold text-xs";
+      navCal.className = "flex-1 flex flex-col items-center text-slate-400 font-medium text-xs";
+    };
+    navCal.onclick = () => {
+      document.getElementById("view-calendar").classList.remove("hidden");
+      document.getElementById("view-ideas").classList.add("hidden");
+      navCal.className = "flex-1 flex flex-col items-center text-teal-700 font-bold text-xs";
+      navIdeas.className = "flex-1 flex flex-col items-center text-slate-400 font-medium text-xs";
+    };
+
+    // Initialisation
+    populateDateSelects();
+    renderAll();
+
+    // Enregistrement du Service Worker hors ligne
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
